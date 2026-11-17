@@ -501,3 +501,48 @@ Session-to-session progress log. Distinct from AGENTS.md (stable rules).
 
 
 **Run metrics:** 12 driver call(s), $4.6668, session 2f6756ce-0e88-4cff-8c60-8fe5bfcb8eee, cache read 4543930 / write 527511 / input 197 (share 90%)
+
+
+## 2026-11-17 — plan rejected
+Task: Show a calendar-feed problem on the e-paper screen and keep a failed feed's last good events for 24 hours
+
+GOAL
+When a calendar feed (an EventSource in the Collector) fails to fetch, the dashboard must (1) keep showing that source's last successfully fetched events for up to 24 hours and (2) show a small notice on the e-paper screen saying which owner's calendar is affected. Background: the calendar provider disables a share link when it is unused, after which the feed returns HTTP 410. Today the failed source is silently dropped, so that person's entries vanish and the family cannot tell "nothing planned" from "feed dead".
+
+GROUND IT IN WHAT EXISTS
+- collector.go: Collector.Collect(ctx, now) currently returns (today, homework, upcoming []Event). A failing source is logged with slog.Error("fetching events", "source", s.owner, "error", err) and skipped. NamedSource{Owner, Source} is built in cmd/family-dashboard/main.go buildAdapters from config.Source.Name. Collect can be called concurrently (the web handler calls it per request), so any state added to Collector needs a mutex.
+- cmd/family-dashboard/main.go: fetchDashboard fills dashboardData from collector.Collect; runLoop and showOnce build the e-paper view with eink.NewView(d.Today, d.Homework, d.Upcoming, d.Owners, d.Lunch, d.Weather, now); handleIndex feeds web.NewPageData.
+- eink/view.go (View, NewView, HomeworkGroup.Initial = the owner's uppercased first letter, used the same way for row prefixes), eink/layout.go (constants; contentBottom; minSectionLines/minTodayLines), eink/render.go (layoutSections, packSections, sectionsFit, which compare against contentBottom).
+- eink/loop.go already chooses a full refresh when pixels outside ClockRect() change, so the notice appearing or disappearing triggers a full refresh without any loop change. Do not change loop.go or ClockRect().
+
+BEHAVIOUR
+1. Domain (root package, e.g. new file feed.go): add
+   - const StaleLimit = 24 * time.Hour
+   - type FeedProblem struct { Owner string; Stale bool; LastSuccess time.Time }. Stale is true when cached events are still being shown; false when nothing is shown for that source. LastSuccess is the zero time if the source never succeeded in this process.
+   - type Collection struct { Today, Homework, Upcoming []Event; Problems []FeedProblem }
+   Change Collector.Collect to return a Collection. The Collector remembers, per source, the last successfully fetched events and when (now at fetch time), in memory only. On a failed fetch: if a cached fetch exists and now-lastSuccess <= StaleLimit, use the cached events and record a FeedProblem{Stale: true}; otherwise contribute no events and record FeedProblem{Stale: false}. A successful fetch replaces the cache and records no problem. One failing source must never affect the others. Problems are in source order. Keep the slog.Error line, with the fields owner-as-"source", "error", and add "serving_stale" (bool) and "last_success" (RFC3339, or empty). NEVER log, print or put a feed URL in an error, test or fixture; webcal already scrubs URLs, keep it that way.
+2. eink: add a field FeedNotice string to View. NewView takes the problems ([]dashboard.FeedProblem) as a new parameter and builds the text, in Swedish, collapsed per owner using the same initial helper as HomeworkGroup:
+   - owners with Stale=false: "Kalender saknas: K, L"
+   - owners with Stale=true: "Kalender gammal: K (3 h)", age from now-LastSuccess, shown as "N min" under one hour and "N h" otherwise, rounded down, at least 1 min.
+   - if both kinds exist, join the two parts with " · ". No problems means FeedNotice == "".
+   If the text is wider than the content width, shorten it with an ellipsis rather than wrapping; it is always exactly one row.
+3. Renderer/layout: when FeedNotice is non-empty, reserve the bottom row of the content area for it (one rowHeight above contentBottom, text baseline at contentBottom - bodyDescent) and let the section layout pack and trim against the reduced bottom, so the notice is never trimmed away and never overlaps a section. When FeedNotice is empty the frame must be pixel-identical to today's (existing render and layout tests must pass unchanged in their expectations). Draw it in the body face (add a thin rule above it only if that is trivial and matches the section rules).
+4. cmd/family-dashboard/main.go: dashboardData gets Problems []dashboard.FeedProblem from the Collection; pass it to eink.NewView in showOnce and runLoop. web.NewPageData keeps its current signature and ignores problems.
+
+SEQUENCING (important)
+Changing Collect's return type, NewView's signature, layoutSections' signature (if you change it) and all their callers (main.go, collector_test.go, eink view/render/layout tests, anything under eink/pngpanel or eink/epd that builds a View) must land in the SAME task as the change they depend on, or the intermediate commit will not compile. Prefer a plan of two tasks at most: (a) domain Collection and stale cache plus main.go wiring plus tests, compiling with the notice still unused; (b) eink notice, layout reservation and tests, including NewView's new parameter and its callers. Do not split a signature change from its callers.
+
+TESTS (table-driven, following existing *_test.go style)
+- Collector: success; fail with no cache (Stale=false, no events from that source, others unaffected); fail after a prior success within 24 h (cached events returned, Stale=true, LastSuccess set); fail after more than 24 h (dropped, Stale=false); recovery clears the problem; two sources with one failing. Use a fake EventSource and explicit `now` values, never the wall clock. A race-safe test (run with -race if sensors allow) calling Collect concurrently is welcome.
+- NewView: FeedNotice text for none / missing / stale / both / several owners / age under an hour.
+- Render: with a notice the sections stay above the reserved row and the notice row has black pixels; without a notice the frame equals today's.
+
+OUT OF SCOPE
+- The web page (web/page.go) and its template: no notice there.
+- loop.go, ClockRect(), the panel adapters, retry or fetch cadence, config format, persisting the cache to disk.
+- Lunch and weather failure handling (they already degrade gracefully).
+- Changing fonts, sizes or the section trimming order.
+
+DOCS
+Update memory/concepts/eink-view.md and the composition-root or collector concept note if one exists (check memory/concepts/index.md; add an entry only if you create a new note) to describe FeedProblem, StaleLimit and FeedNotice. No new ADR.
+Plan written but not approved by human.
