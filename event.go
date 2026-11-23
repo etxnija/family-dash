@@ -47,18 +47,25 @@ func TodayEvents(events []Event, now time.Time) []Event {
 	return result
 }
 
-// homeworkPrefix identifies homework events by their Swedish summary prefix.
-const homeworkPrefix = "Läxa "
+// homeworkKeyword identifies homework events, matched case-insensitively
+// anywhere in Summary.
+const homeworkKeyword = "läxa"
+
+// isHomeworkSummary reports whether summary contains homeworkKeyword
+// (case-insensitive), e.g. "Läxa matte" or "Läsläxa, Svenska, Åk 5".
+func isHomeworkSummary(summary string) bool {
+	return strings.Contains(strings.ToLower(summary), homeworkKeyword)
+}
 
 // excludedKeywords identifies events that should never appear in
 // UpcomingEvents, matched case-insensitively against Summary.
 var excludedKeywords = []string{"träning"}
 
-// HomeworkEvents returns the events from events whose Summary starts with
-// "Läxa " or whose Description contains "prov" (case-insensitive), and
-// whose Start falls within the 7-calendar-day window from now's date
-// through now's date plus 6 days (inclusive), in the Europe/Stockholm
-// timezone.
+// HomeworkEvents returns the events from events whose Summary contains
+// "läxa" anywhere (case-insensitive, e.g. "Läsläxa") or whose Description
+// contains "prov" (case-insensitive), and whose Start falls within the
+// 7-calendar-day window from now's date through now's date plus 6 days
+// (inclusive), in the Europe/Stockholm timezone.
 func HomeworkEvents(events []Event, now time.Time) []Event {
 	loc, err := time.LoadLocation("Europe/Stockholm")
 	if err != nil {
@@ -72,7 +79,7 @@ func HomeworkEvents(events []Event, now time.Time) []Event {
 
 	var result []Event
 	for _, e := range events {
-		isHomework := strings.HasPrefix(e.Summary, homeworkPrefix)
+		isHomework := isHomeworkSummary(e.Summary)
 		isProv := strings.Contains(strings.ToLower(e.Description), "prov")
 		if !isHomework && !isProv {
 			continue
@@ -104,7 +111,7 @@ func UpcomingEvents(events []Event, now time.Time) []Event {
 
 	var result []Event
 	for _, e := range events {
-		isHomework := strings.HasPrefix(e.Summary, homeworkPrefix)
+		isHomework := isHomeworkSummary(e.Summary)
 		isProv := strings.Contains(strings.ToLower(e.Description), "prov")
 		if isHomework || isProv {
 			continue

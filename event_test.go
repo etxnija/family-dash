@@ -131,10 +131,23 @@ func homeworkEventsFixtures(loc *time.Location) (dayZero, daySix, daySeven, spor
 	return dayZero, daySix, daySeven, sportsAllDay, provEvent
 }
 
+func homeworkKeywordFixtures(loc *time.Location) (lasLaxa, upperLaxa, engelskLaxa, numberedLaxa, laxhjalp, lasning dashboard.Event) {
+	start := time.Date(2026, 9, 19, 9, 0, 0, 0, loc)
+	end := time.Date(2026, 9, 19, 10, 0, 0, 0, loc)
+	lasLaxa = dashboard.Event{Summary: "Läsläxa, Svenska, Åk 5", Start: start, End: end}
+	upperLaxa = dashboard.Event{Summary: "LÄXA matte", Start: start, End: end}
+	engelskLaxa = dashboard.Event{Summary: "Engelskläxa", Start: start, End: end}
+	numberedLaxa = dashboard.Event{Summary: "Läxa 9, Matematik, Åk 5", Start: start, End: end}
+	laxhjalp = dashboard.Event{Summary: "Läxhjälp", Start: start, End: end}
+	lasning = dashboard.Event{Summary: "Läsning", Start: start, End: end}
+	return lasLaxa, upperLaxa, engelskLaxa, numberedLaxa, laxhjalp, lasning
+}
+
 func TestHomeworkEvents(t *testing.T) {
 	loc := stockholm()
 	now := time.Date(2026, 9, 17, 12, 0, 0, 0, loc)
 	dayZero, daySix, daySeven, sportsAllDay, provEvent := homeworkEventsFixtures(loc)
+	lasLaxa, upperLaxa, engelskLaxa, numberedLaxa, laxhjalp, lasning := homeworkKeywordFixtures(loc)
 
 	tests := []struct {
 		name   string
@@ -165,6 +178,36 @@ func TestHomeworkEvents(t *testing.T) {
 			name:   "event matched by prov in description is included",
 			events: []dashboard.Event{provEvent},
 			want:   []dashboard.Event{provEvent},
+		},
+		{
+			name:   "läxa inside a compound word is included",
+			events: []dashboard.Event{lasLaxa},
+			want:   []dashboard.Event{lasLaxa},
+		},
+		{
+			name:   "upper-case LÄXA is included",
+			events: []dashboard.Event{upperLaxa},
+			want:   []dashboard.Event{upperLaxa},
+		},
+		{
+			name:   "läxa as a word suffix is included",
+			events: []dashboard.Event{engelskLaxa},
+			want:   []dashboard.Event{engelskLaxa},
+		},
+		{
+			name:   "numbered Läxa prefix is included",
+			events: []dashboard.Event{numberedLaxa},
+			want:   []dashboard.Event{numberedLaxa},
+		},
+		{
+			name:   "Läxhjälp without läxa is excluded",
+			events: []dashboard.Event{laxhjalp},
+			want:   nil,
+		},
+		{
+			name:   "Läsning without läxa is excluded",
+			events: []dashboard.Event{lasning},
+			want:   nil,
 		},
 		{
 			name:   "empty input returns nil",
@@ -229,6 +272,7 @@ func TestUpcomingEvents(t *testing.T) {
 	loc := stockholm()
 	now := time.Date(2026, 9, 17, 12, 0, 0, 0, loc)
 	tomorrow, dayPlusSix, today, dayPlusSeven, homeworkEvent, provEvent, trainingEvent, cupEvent := upcomingEventsFixtures(loc)
+	lasLaxa, _, _, _, laxhjalp, _ := homeworkKeywordFixtures(loc)
 
 	tests := []struct {
 		name   string
@@ -274,6 +318,16 @@ func TestUpcomingEvents(t *testing.T) {
 			name:   "cup event in window is included",
 			events: []dashboard.Event{cupEvent},
 			want:   []dashboard.Event{cupEvent},
+		},
+		{
+			name:   "läxa inside a compound word in window is excluded",
+			events: []dashboard.Event{lasLaxa},
+			want:   nil,
+		},
+		{
+			name:   "Läxhjälp in window is included",
+			events: []dashboard.Event{laxhjalp},
+			want:   []dashboard.Event{laxhjalp},
 		},
 		{
 			name:   "empty input returns nil",

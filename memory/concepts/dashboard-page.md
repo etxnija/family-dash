@@ -3,9 +3,9 @@ type: component
 tags: [web, page, template, i18n, funcmap, receipt-design, lunch, weather]
 summary: web/page.go PageData/Render — receipt-style monochrome template, Swedish display translations via FuncMap, data-driven Skollunch and weather panels.
 links: [composition-root.md, skolmaten-adapter.md, smhi-adapter.md]
-updated: 2026-09-22 (Weather field replaces Temperature; panel shows low/sky/precipitation)
+updated: 2026-09-22 (Weather field replaces Temperature; panel shows low/sky/precipitation); 2026-11-23 (homework matched by "läxa" anywhere in Summary, not "Läxa " prefix)
 generated: { by: worker, at: 2026-09-21T00:00:00Z }
-verified: [{ by: "human", at: 2026-09-22 }, { by: "human", at: 2026-09-22 }]
+verified: [{ by: "human", at: 2026-09-22 }, { by: "human", at: 2026-09-22 }, { by: "human", at: 2026-11-23 }]
 ---
 
 # Dashboard Page (`web/page.go` + `web/templates/page.html.tmpl`)
@@ -51,9 +51,9 @@ HTML output is Swedish.
   sub-template. "Kommande dagar" started as static placeholder markup (like
   Skollunch) but was later wired to `dashboard.UpcomingEvents` (see above).
 - `HomeworkRow.IsProv` is computed independently of which branch of
-  `dashboard.HomeworkEvents`'s filter matched (summary prefix vs.
-  description) — it's always `strings.Contains(strings.ToLower(e.Description), "prov")`,
-  so a "Läxa " event with "prov" in its description still gets the marker.
+  `dashboard.HomeworkEvents`'s filter matched (summary contains "läxa"
+  (case-insensitive) vs. description) — it's always `strings.Contains(strings.ToLower(e.Description), "prov")`,
+  so a "läxa" event (e.g. "Läsläxa") with "prov" in its description still gets the marker.
   The template renders it as a muted `(Prov)` suffix after `.Summary`.
 
 - "Skollunch" is data-driven like "Kommande dagar": `PageData.Lunch []string`

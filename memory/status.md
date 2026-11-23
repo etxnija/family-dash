@@ -591,3 +591,12 @@ OUT OF SCOPE
 DOCS
 Update memory/concepts/eink-view.md and the composition-root or collector concept note if one exists (check memory/concepts/index.md; add an entry only if you create a new note) to describe FeedProblem, StaleLimit and FeedNotice. No new ADR.
 Plan written but not approved by human.
+
+## 2026-11-23 — Task: Match homework by "läxa" anywhere in Summary
+
+- Homework detection now matches "läxa" anywhere in `Summary` (case-insensitive) via `isHomeworkSummary` (`event.go`), replacing the `"Läxa "` prefix check in both `HomeworkEvents` and `UpcomingEvents`; the window logic and `excludedKeywords` loop are unchanged. Added `homeworkKeywordFixtures` and Läsläxa/LÄXA/Engelskläxa/"Läxa 9, ..."/Läxhjälp/Läsning cases to the existing `TestHomeworkEvents` and `TestUpcomingEvents` tables. Updated `dashboard-page.md` (`IsProv` note and `updated:` line).
+- The `verified:` stamps in `dashboard-page.md` (human, 2026-09-22) predate this edit, so they no longer cover its current content and it needs re-verifying.
+- Assumption: matching relies on NFC-normalised summaries; a decomposed "ä" (a + U+0308) would not match "läxa". No normalisation was added.
+
+
+**Run metrics:** 6 driver call(s), $1.8439, session ec1bd4ea-f1c4-495d-b3e6-088d2d84e8e5, cache read 1039791 / write 221846 / input 64 (share 82%)
