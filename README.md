@@ -103,6 +103,7 @@ make deploy      # test, lint, cross-compile (ARMv6), copy binary + config, inst
 make logs        # follow the service log
 make deploy-config   # copy only sources.local.json and restart (e.g. after a calendar link changed)
 make stop | start | restart | status | logs-last
+make setup-updates | updates-status   # one-time nightly Debian (Raspbian) updates on the Pi, and their status
 ```
 
 The service (`deploy/family-dashboard.service.in`) runs the loop with a full refresh at least every 30 minutes and a

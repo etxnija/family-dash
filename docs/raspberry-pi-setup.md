@@ -227,6 +227,35 @@ Gotchas:
 - Old copies from the manual steps (`~/family-dashboard-pi`, `~/sources.local.json`) are not used by the service and can be
   deleted.
 
+## 11. Automatic updates (nightly, Debian stable)
+
+The Pi patches itself with `unattended-upgrades` (the standard Debian tool). Set it up once from the Mac:
+
+```sh
+make setup-updates   # installs and configures it; asks for the Pi password once
+make updates-status  # timers, the recent update log, and whether a reboot is pending
+```
+
+Policy (`deploy/setup-updates.sh`, installed as `/etc/apt/apt.conf.d/52family-dash-unattended-upgrades`):
+
+- Only the Raspbian repository (`origin=Raspbian`, the ARMv6 rebuild of Debian stable that the Pi Zero uses). It carries
+  Debian's security fixes and its conservative stable bug-fix updates in the same repository, so "security only" is not
+  possible on this Pi: Raspbian has no separate security repository, and Debian's own armhf security packages are
+  built for newer CPUs. Check what apt really uses with `apt-cache policy | grep 'o='`.
+- Raspberry Pi's own repository (`o=Raspberry Pi Foundation`: kernel, `firmware-*` including the Wi-Fi firmware,
+  `libcamera-*`) is deliberately left out. Update those by hand now and then:
+  `sudo apt update && sudo apt full-upgrade`, then reboot.
+- Package lists are refreshed at 03:00 and updates installed at 03:30 Pi local time (the systemd timers
+  `apt-daily.timer` and `apt-daily-upgrade.timer` are overridden to those times). The Pi's time zone must be right:
+  the setup prints it.
+- If an update needs a reboot (`/run/reboot-required`), the Pi reboots right after the upgrade. The service starts again
+  by itself and the screen is stale for about a minute. If the Pi was off at 03:30, the missed run happens soon after
+  the next boot (the timers are persistent).
+- Logs: `/var/log/unattended-upgrades/unattended-upgrades.log` and `journalctl -u apt-daily-upgrade`.
+
+Status: installed on the Pi (Dec 2026). A first version used Debian's security origin, which does not exist on this Pi
+and upgraded nothing; it was replaced by the Raspbian origin. **Not yet verified:** the first nightly run.
+
 ## Troubleshooting: green LED flash codes (Pi 1/2/3/Zero)
 
 A repeating fixed count of flashes followed by a pause is an error code:
